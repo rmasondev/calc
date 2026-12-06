@@ -7,6 +7,11 @@ A web-based calculator built with Flask that allows users to perform arithmetic 
 - Editing previously saved calculations for recalculation
 - User registration and authentication
 
+## Installation
+Install the required dependencies:
+```bash
+python3 -m pip install -r requirements.txt
+```
 ## Technologies
 |Technology|Purpose                   |
 |----------|--------------------------|
