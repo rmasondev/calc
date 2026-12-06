@@ -116,7 +116,7 @@ def register():
             db = open_db()
             register_user = db.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchall()
             if not register_user:
-                hash_password = generate_password_hash(password)
+                hash_password = generate_password_hash(password, method="pbkdf2:sha256")
                 db.execute("INSERT INTO users (username, password) VALUES (?, ?)", (username, hash_password))
                 db.commit()
                 user_info = (db.execute("SELECT id FROM users WHERE username = ? AND password = ?", (username, hash_password)).fetchall())
