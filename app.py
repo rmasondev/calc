@@ -1,4 +1,5 @@
-import os
+import secrets
+from pathlib import Path
 import sqlite3
 from flask import Flask, render_template, session, redirect, request, flash
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -7,7 +8,14 @@ import ast
 import math
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY")
+
+key_file = Path(__file__).resolve().parent / ".secret_key"
+
+if not key_file.exists():
+    key_file.write_text(secrets.token_hex(32))
+    key_file.chmod(0o600)
+    
+app.secret_key = key_file.read_text().strip()
 
 MAX_NUMBER = 1000000000000000
 
