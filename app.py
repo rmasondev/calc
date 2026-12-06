@@ -7,18 +7,51 @@ from datetime import datetime
 import ast
 import math
 
+# 1. Imports and configuration
 app = Flask(__name__)
+MAX_NUMBER = 1000000000000000
 
 key_file = Path(__file__).resolve().parent / ".secret_key"
-
 if not key_file.exists():
     key_file.write_text(secrets.token_hex(32))
     key_file.chmod(0o600)
     
 app.secret_key = key_file.read_text().strip()
 
-MAX_NUMBER = 1000000000000000
+# 2. Database functions
+def open_db():
+    return sqlite3.connect(Path(__file__).resolve().parent / "calc.db")
+    
+def init_db():
+    db = open_db()
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY,
+            username TEXT NOT NULL UNIQUE,
+            password TEXT NOT NULL
+        )
+    """)
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS history (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            row_name TEXT,
+            time DATETIME DEFAULT CURRENT_TIMESTAMP,
+            expression TEXT NOT NULL,
+            result REAL NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id)
+        )
+    """)
+    
+    db.commit()
+    db.close()
 
+# 3. Authentication helper
+def signed_in():
+    user_id = session.get("user_id")
+    return user_id
+
+# 4. Application routes
 @app.route("/")
 def index():
     user_id = signed_in()
@@ -38,7 +71,7 @@ def index():
     if rows:
         history_status = "not_empty"
     return render_template("calc.html", history=rows, history_status=history_status)
-
+    
 @app.route("/login", methods=["GET", "POST"])
 def login():
     user_id = signed_in()
@@ -66,7 +99,6 @@ def login():
                 return redirect("/")
         flash("Invalid username or password.")
         return redirect("/login")
-
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
@@ -107,14 +139,6 @@ def logout():
         session.clear()
     return redirect("/login")
 
-def open_db():
-    return sqlite3.connect("calc.db")
-
-def signed_in():
-    user_id = session.get("user_id")
-    return user_id
-
-
 @app.route("/submit_calculation", methods = ["POST"])
 def submit_calculation():
     user_id = signed_in()
@@ -154,18 +178,6 @@ def update_expression():
             db.close()
     return redirect("/")
 
-@app.route("/delete_row", methods = ["POST"])
-def delete_row():
-    user_id = signed_in()
-    if not user_id:
-        return redirect("/login")
-    row_id = request.form.get("row_id")
-    db = open_db()
-    db.execute("DELETE FROM history WHERE id = ? AND user_id = ?", (row_id, user_id))
-    db.commit()
-    db.close()
-    return redirect("/")
-
 @app.route("/rename_row", methods= ["POST"])
 def rename_row():
     user_id = signed_in()
@@ -180,6 +192,19 @@ def rename_row():
         db.close()
     return redirect("/")
 
+@app.route("/delete_row", methods = ["POST"])
+def delete_row():
+    user_id = signed_in()
+    if not user_id:
+        return redirect("/login")
+    row_id = request.form.get("row_id")
+    db = open_db()
+    db.execute("DELETE FROM history WHERE id = ? AND user_id = ?", (row_id, user_id))
+    db.commit()
+    db.close()
+    return redirect("/")
+
+# 5. Expression processing functions
 def update_syntax(expression):
     updated_expression = []
     for character in expression:
@@ -213,7 +238,7 @@ def convert_to_list(expression):
         expression_list.append(number)
     return expression_list
 
-# Mathematical functions
+# 6. Mathematical functions
 def errors(expression):
     if expression == "":
         flash("Nothing was entered into the calculator")
@@ -274,3 +299,8 @@ def check_max(calculation):
         raise ValueError("Invalid numerical result")
     return calculation
 
+# 7. Application startup
+init_db()
+
+if __name__ == "__main__":
+    app.run()
